@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>লাইভ স্পোর্টস ব্রডকাস্ট স্টুডিও — index.html</title>
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --panel-bg: #111827;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --accent: #ef4444;
+      --accent-green: #10b981;
+      --accent-blue: #3b82f6;
+      --accent-amber: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Noto Sans Bengali', system-ui, sans-serif; }
+    body {
+      background: var(--bg-dark);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .live-dot { width: 10px; height: 10px; background: var(--accent); border-radius: 50%; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: var(--card-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.primary { background: var(--accent-blue); border-color: var(--accent-blue); }
+    button.danger { background: var(--accent); border-color: var(--accent); }
+    button.success { background: var(--accent-green); border-color: var(--accent-green); color: #052e16; }
+    button.amber { background: var(--accent-amber); border-color: var(--accent-amber); color: #451a03; }
+    button.active { outline: 2px solid #fff; background: #2563eb; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 12px;
+      padding: 12px;
+      flex: 1;
+    }
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Broadcast Stage 16:9 */
+    .stage-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: linear-gradient(135deg, #064e3b 0%, #0f172a 55%, #1e1b4b 100%);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.obs-mode { background: transparent !important; }
+    body.obs-mode header, body.obs-mode .control-panel, body.obs-mode .stage-tools { display: none !important; }
+    body.obs-mode .layout { grid-template-columns: 1fr; padding: 0; }
+    body.obs-mode .stage { border: none; border-radius: 0; background: transparent !important; width: 100vw; height: 100vh; }
+
+    .video-feed {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    .cam-placeholder {
+      text-align: center;
+      color: rgba(255,255,255,0.75);
+    }
+    .cam-placeholder h2 { font-size: 1.5rem; margin-bottom: 6px; }
+
+    .top-badges {
+      position: absolute;
+      top: 14px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none;
+    }
+    .badge {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .badge-live { background: #dc2626; border-color: #ef4444; }
+    .badge-replay { background: #f59e0b; color: #111; display: none; animation: pulse 0.9s infinite; }
+
+    /* Animated Event Popup */
+    .event-banner {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: linear-gradient(90deg, #1d4ed8, #7c3aed);
+      color: #fff;
+      padding: 18px 42px;
+      border-radius: 14px;
+      font-size: 2.2rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      border: 2px solid rgba(255,255,255,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 20;
+    }
+    .event-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* Fullscreen Summary/Lineup Card Overlay */
+    .summary-overlay {
+      position: absolute;
+      inset: 40px 60px 80px 60px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 2px solid var(--accent-blue);
+      border-radius: 12px;
+      padding: 18px;
+      display: none;
+      flex-direction: column;
+      z-index: 15;
+    }
+    .summary-overlay.show { display: flex; }
+    .summary-overlay h3 { color: var(--accent-amber); margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 0.9rem; overflow: auto; }
+
+    /* Lower-Third Scoreboard */
+    .scoreboard {
+      position: absolute;
+      bottom: 28px; left: 16px; right: 16px;
+      background: rgba(15, 23, 42, 0.92);
+      border-top: 3px solid var(--accent-blue);
+      border-radius: 8px;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      z-index: 10;
+    }
+    .score-main { display: flex; align-items: center; gap: 12px; }
+    .team-tag {
+      background: var(--accent-blue);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .score-big { font-size: 1.55rem; font-weight: 900; color: #facc15; }
+    .score-sub { font-size: 0.85rem; color: #e2e8f0; }
+    .ball-tracker { display: flex; gap: 5px; align-items: center; }
+    .ball {
+      width: 24px; height: 24px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 800;
+      background: #334155; color: #fff;
+    }
+    .ball.b4 { background: #2563eb; }
+    .ball.b6 { background: #9333ea; }
+    .ball.bw { background: #dc2626; }
+    .ball.bx { background: #d97706; }
+
+    /* Ticker */
+    .ticker-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 24px;
+      background: #020617;
+      color: #fde047;
+      font-size: 0.76rem;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      border-top: 1px solid #334155;
+    }
+    .ticker-text {
+      white-space: nowrap;
+      padding-left: 100%;
+      animation: ticker 18s linear infinite;
+    }
+    @keyframes ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+
+    .stage-tools {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cam-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Control Panel */
+    .control-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+    }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .tab-btn { font-size: 0.78rem; padding: 6px 4px; }
+    .tab-content { display: none; flex-direction: column; gap: 10px; }
+    .tab-content.active { display: flex; }
+
+    .panel-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .panel-card h4 { font-size: 0.85rem; color: var(--accent-amber); }
+    .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    input, select, textarea {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+    label { font-size: 0.76rem; color: var(--muted); display: block; margin-bottom: 2px; }
+    .row { display: flex; gap: 6px; }
+    .row > * { flex: 1; }
+    .exit-obs {
+      display: none;
+      position: fixed;
+      top: 10px; right: 10px;
+      z-index: 999;
+      opacity: 0.25;
+    }
+    .exit-obs:hover { opacity: 1; }
+    body.obs-mode .exit-obs { display: block; }
+  </style>
+</head>
+<body>
+  <button class="exit-obs danger" onclick="toggleObsMode()">কন্ট্রোল প্যানেল দেখান</button>
+
+  <header>
+    <div class="brand">
+      <div class="live-dot"></div>
+      <span id="appTitle">লাইভ স্পোর্টস ব্রডকাস্ট স্টুডিও</span>
+    </div>
+    <div class="header-actions">
+      <button onclick="toggleLanguage()" id="langBtn">English</button>
+      <button class="amber" onclick="triggerReplay()">রিপ্লে (Replay)</button>
+      <button class="primary" onclick="toggleObsMode()">OBS ওভারলে মোড</button>
+      <button class="success" onclick="openCameraDevice()">মোবাইল/USB ক্যামেরা চালু</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-wrap">
+      <div class="stage" id="broadcastStage">
+        <video id="localVideo" class="video-feed" autoplay muted playsinline></video>
+        <div class="cam-placeholder" id="camPlaceholder">
+          <h2 id="camLabel">CAM 1 — মেইন ক্যামেরা</h2>
+          <p>মোবাইল ক্যামেরা বা USB ক্যাপচার কার্ড যুক্ত করতে উপরে "মোবাইল/USB ক্যামেরা চালু" বাটনে চাপুন</p>
+        </div>
+
+        <div class="top-badges">
+          <div class="badge" id="watermarkBadge">LIVE SPORTS BD</div>
+          <div style="display:flex; gap:8px;">
+            <div class="badge badge-replay" id="replayBadge">● SLOW MOTION REPLAY</div>
+            <div class="badge badge-live">● LIVE</div>
+          </div>
+        </div>
+
+        <div class="event-banner" id="eventBanner">ছক্কা! ৬ রান</div>
+
+        <div class="summary-overlay" id="summaryOverlay">
+          <h3 id="summaryTitle">ম্যাচ সামারি / পয়েন্ট টেবিল</h3>
+          <div class="summary-grid" id="summaryBody"></div>
+          <div style="margin-top:auto; text-align:right;">
+            <button class="danger" onclick="hideSummary()">বন্ধ করুন</button>
+          </div>
+        </div>
+
+        <!-- Scoreboard Overlay -->
+        <div class="scoreboard" id="scoreboard">
+          <div class="score-main">
+            <div class="team-tag" id="sbTeamA">দল ক</div>
+            <div>
+              <div class="score-big" id="sbScore">0/0</div>
+              <div class="score-sub" id="sbOvers">ওভার: 0.0 | CRR: 0.00</div>
+            </div>
+          </div>
+          <div id="cricketStats" style="font-size:0.82rem; line-height:1.35;">
+            <div>ব্যাটার*: <strong id="sbStriker">ব্যাটার ১</strong> (<span id="sbStrikerRuns">0</span>) | <span id="sbNonStriker">ব্যাটার ২</span> (<span id="sbNonStrikerRuns">0</span>)</div>
+            <div>বোলার: <strong id="sbBowler">বোলার ১</strong></div>
+          </div>
+          <div id="otherSportStats" style="display:none; font-size:1.1rem; font-weight:800; color:#facc15;"></div>
+          <div class="ball-tracker" id="ballTracker"></div>
+        </div>
+
+        <div class="ticker-bar">
+          <div class="ticker-text" id="tickerText">স্বাগতম! লাইভ স্পোর্টস ব্রডকাস্ট স্টুডিওতে সরাসরি খেলা উপভোগ করুন।</div>
+        </div>
+      </div>
+
+      <div class="stage-tools">
+        <div class="cam-group" id="camButtons">
+          <button class="active" onclick="switchCam(1)">CAM 1</button>
+          <button onclick="switchCam(2)">CAM 2</button>
+          <button onclick="switchCam(3)">CAM 3</button>
+          <button onclick="switchCam(4)">CAM 4</button>
+          <button onclick="switchCam(5)">CAM 5</button>
+          <button onclick="switchCam(6)">CAM 6</button>
+          <button onclick="switchCam(7)">CAM 7</button>
+          <button onclick="switchCam(8)">CAM 8</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button onclick="showSummary('summary')">ম্যাচ সামারি</button>
+          <button onclick="showSummary('lineup')">একাদশ / লাইনআপ</button>
+          <button onclick="showSummary('points')">পয়েন্ট টেবিল</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="control-panel">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('scoreTab', this)">স্কোরিং</button>
+        <button class="tab-btn" onclick="switchTab('teamTab', this)">দল ও খেলা</button>
+        <button class="tab-btn" onclick="switchTab('tourTab', this)">টুর্নামেন্ট</button>
+        <button class="tab-btn" onclick="switchTab('linkTab', this)">লিঙ্ক/OBS</button>
+      </div>
+
+      <!-- Scoring Tab -->
+      <div class="tab-content active" id="scoreTab">
+        <div class="panel-card" id="cricketControls">
+          <h4>ক্রিকেট স্কোর কন্ট্রোল</h4>
+          <div class="btn-grid">
+            <button onclick="addRun(0)">0</button>
+            <button onclick="addRun(1)">1 রান</button>
+            <button onclick="addRun(2)">2 রান</button>
+            <button onclick="addRun(3)">3 রান</button>
+            <button class="primary" onclick="addRun(4)">4 চার</button>
+            <button class="amber" onclick="addRun(6)">6 ছক্কা</button>
+            <button class="danger" onclick="addWicket()">W আউট</button>
+            <button onclick="addExtra('WD')">WD ওয়াইড</button>
+            <button onclick="addExtra('NB')">NB নো-বল</button>
+          </div>
+          <div class="btn-grid-2">
+            <button onclick="rotateStrike()">স্ট্রাইক বদল</button>
+            <button onclick="undoAction()">শেষ চাপ ফেরান (Undo)</button>
+          </div>
+        </div>
+
+        <div class="panel-card" id="footballControls" style="display:none;">
+          <h4>ফুটবল স্কোর কন্ট্রোল</h4>
+          <div class="btn-grid-2">
+            <button class="success" onclick="footballGoal('A')">দল ক গোল (+1)</button>
+            <button class="success" onclick="footballGoal('B')">দল খ গোল (+1)</button>
+            <button class="amber" onclick="showBanner('হলুদ কার্ড (YELLOW CARD)')">হলুদ কার্ড</button>
+            <button class="danger" onclick="showBanner('লাল কার্ড (RED CARD)')">লাল কার্ড</button>
+            <button onclick="showBanner('বদলি খেলোয়াড় (SUBSTITUTION)')">বদলি (Sub)</button>
+            <button onclick="showBanner('কর্নার কিক (CORNER)')">কর্নার</button>
+          </div>
+          <div class="btn-grid-2">
+            <button class="primary" onclick="toggleTimer()" id="timerBtn">সময় শুরু</button>
+            <button onclick="resetTimer()">সময় রিসেট</button>
+          </div>
+        </div>
+
+        <div class="panel-card" id="badmintonControls" style="display:none;">
+          <h4>ব্যাডমিন্টন স্কোর কন্ট্রোল</h4>
+          <div class="btn-grid-2">
+            <button class="success" onclick="badmintonPoint('A')">দল ক পয়েন্ট (+1)</button>
+            <button class="success" onclick="badmintonPoint('B')">দল খ পয়েন্ট (+1)</button>
+            <button class="primary" onclick="badmintonSet('A')">দল ক সেট (+1)</button>
+            <button class="primary" onclick="badmintonSet('B')">দল খ সেট (+1)</button>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h4>স্ট্যাটাস টিকার (নিচের লেখা)</h4>
+          <input type="text" id="tickerInput" value="স্বাগতম! লাইভ স্পোর্টস ব্রডকাস্ট স্টুডিওতে সরাসরি খেলা উপভোগ করুন।" oninput="updateTicker()">
+          <button class="danger" onclick="resetMatch()">নতুন ম্যাচ শুরু (Reset)</button>
+        </div>
+      </div>
+
+      <!-- Team & Sport Tab -->
+      <div class="tab-content" id="teamTab">
+        <div class="panel-card">
+          <h4>খেলা নির্বাচন</h4>
+          <select id="sportSelect" onchange="changeSport()">
+            <option value="cricket">ক্রিকেট (Cricket)</option>
+            <option value="football">ফুটবল (Football)</option>
+            <option value="badminton">ব্যাডমিন্টন (Badminton)</option>
+          </select>
+          <div class="row">
+            <div><label>দল ক</label><input type="text" id="teamAInput" value="দল ক" oninput="updateNames()"></div>
+            <div><label>দল খ</label><input type="text" id="teamBInput" value="দল খ" oninput="updateNames()"></div>
+          </div>
+          <div class="row">
+            <div><label>ব্যাটার ১</label><input type="text" id="strikerInput" value="ব্যাটার ১" oninput="updateNames()"></div>
+            <div><label>ব্যাটার ২</label><input type="text" id="nonStrikerInput" value="ব্যাটার ২" oninput="updateNames()"></div>
+          </div>
+          <div><label>বোলার</label><input type="text" id="bowlerInput" value="বোলার ১" oninput="updateNames()"></div>
+          <div><label>ওয়াটারমার্ক / চ্যানেলের নাম</label><input type="text" id="wmInput" value="LIVE SPORTS BD" oninput="updateNames()"></div>
+        </div>
+      </div>
+
+      <!-- Tournament Tab -->
+      <div class="tab-content" id="tourTab">
+        <div class="panel-card">
+          <h4>টুর্নামেন্ট ফিক্সচার জেনারেটর</h4>
+          <label>প্রতি লাইনে একটি দলের নাম লিখুন:</label>
+          <textarea id="tourTeams" rows="4">ভৈরব টাইগার্স
+ঢাকা ওয়ারিয়র্স
+সিলেট সিক্সার্স
+চট্টগ্রাম কিংস্</textarea>
+          <button class="primary" onclick="generateFixtures()">ফিক্সচার তৈরি করুন</button>
+          <div id="fixtureList" style="font-size:0.82rem; color:#e2e8f0; margin-top:6px;"></div>
+        </div>
+      </div>
+
+      <!-- Links / OBS Tab -->
+      <div class="tab-content" id="linkTab">
+        <div class="panel-card">
+          <h4>OBS / vMix ও রিমোট লিঙ্ক</h4>
+          <p style="font-size:0.78rem; color:var(--muted);">
+            OBS Studio-তে <strong>Browser Source</strong> হিসেবে এই <code>index.html</code> ফাইলটি যুক্ত করুন এবং "OBS ওভারলে মোড" চালু করুন।
+          </p>
+          <button class="primary" onclick="copyCurrentLink()">বর্তমান লিঙ্ক কপি করুন</button>
+          <label>স্কোরার/ক্যামেরা শেয়ার লিঙ্ক (মাল্টি-ডিভাইস ডেমো):</label>
+          <input type="text" id="shareLink" readonly>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    let state = {
+      sport: 'cricket',
+      lang: 'bn',
+      teamA: 'দল ক',
+      teamB: 'দল খ',
+      runs: 0, wickets: 0, balls: 0,
+      strikerRuns: 0, nonStrikerRuns: 0,
+      strikeFirst: true,
+      thisOver: [],
+      history: [],
+      fbA: 0, fbB: 0, fbSeconds: 0, fbRunning: false,
+      bmA: 0, bmB: 0, bmSetA: 0, bmSetB: 0,
+      activeCam: 1
+    };
+    let timerInt = null;
+
+    function saveHistory() {
+      state.history.push(JSON.stringify({
+        runs: state.runs, wickets: state.wickets, balls: state.balls,
+        strikerRuns: state.strikerRuns, nonStrikerRuns: state.nonStrikerRuns,
+        strikeFirst: state.strikeFirst, thisOver: [...state.thisOver]
+      }));
+      if (state.history.length > 30) state.history.shift();
+    }
+
+    function undoAction() {
+      if (!state.history.length) return;
+      const prev = JSON.parse(state.history.pop());
+      Object.assign(state, prev);
+      render();
+    }
+
+    function addRun(r) {
+      saveHistory();
+      state.runs += r;
+      state.balls += 1;
+      if (state.strikeFirst) state.strikerRuns += r;
+      else state.nonStrikerRuns += r;
+      state.thisOver.push(r.toString());
+      if (state.thisOver.length > 6) state.thisOver = [r.toString()];
+      if (r === 4) showBanner(state.lang === 'bn' ? 'চার! ৪ রান' : 'FOUR! 4 RUNS');
+      if (r === 6) showBanner(state.lang === 'bn' ? 'ছক্কা! ৬ রান' : 'SIX! 6 RUNS');
+      if (r % 2 === 1) state.strikeFirst = !state.strikeFirst;
+      if (state.balls % 6 === 0) state.strikeFirst = !state.strikeFirst;
+      render();
+    }
+
+    function addWicket() {
+      saveHistory();
+      state.wickets += 1;
+      state.balls += 1;
+      state.thisOver.push('W');
+      if (state.thisOver.length > 6) state.thisOver = ['W'];
+      showBanner(state.lang === 'bn' ? 'আউট! (WICKET)' : 'WICKET!');
+      render();
+    }
+
+    function addExtra(type) {
+      saveHistory();
+      state.runs += 1;
+      state.thisOver.push(type);
+      showBanner(type === 'WD' ? 'WIDE (+1)' : 'NO BALL (+1)');
+      render();
+    }
+
+    function rotateStrike() {
+      state.strikeFirst = !state.strikeFirst;
+      render();
+    }
+
+    function footballGoal(team) {
+      if (team === 'A') state.fbA++;
+      else state.fbB++;
+      showBanner(state.lang === 'bn' ? 'গোল! GOAL!' : 'GOAL!');
+      render();
+    }
+
+    function toggleTimer() {
+      state.fbRunning = !state.fbRunning;
+      document.getElementById('timerBtn').textContent = state.fbRunning ? 'বিরতি (Pause)' : 'সময় শুরু';
+      if (state.fbRunning) {
+        timerInt = setInterval(() => { state.fbSeconds++; render(); }, 1000);
+      } else {
+        clearInterval(timerInt);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInt);
+      state.fbRunning = false;
+      state.fbSeconds = 0;
+      document.getElementById('timerBtn').textContent = 'সময় শুরু';
+      render();
+    }
+
+    function badmintonPoint(team) {
+      if (team === 'A') state.bmA++;
+      else state.bmB++;
+      render();
+    }
+
+    function badmintonSet(team) {
+      if (team === 'A') state.bmSetA++;
+      else state.bmSetB++;
+      state.bmA = 0; state.bmB = 0;
+      showBanner('SET POINT!');
+      render();
+    }
+
+    function showBanner(text) {
+      const el = document.getElementById('eventBanner');
+      el.textContent = text;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function triggerReplay() {
+      const rb = document.getElementById('replayBadge');
+      rb.style.display = 'flex';
+      showBanner(state.lang === 'bn' ? 'স্লো-মোশন রিপ্লে' : 'SLOW MOTION REPLAY');
+      setTimeout(() => rb.style.display = 'none', 4000);
+    }
+
+    function switchCam(n) {
+      state.activeCam = n;
+      document.getElementById('camLabel').textContent = `CAM ${n} — ${n === 1 ? 'মেইন ক্যামেরা' : 'অ্যাঙ্গেল ক্যামেরা ' + n}`;
+      document.querySelectorAll('#camButtons button').forEach((b, i) => b.classList.toggle('active', i === n - 1));
+    }
+
+    async function openCameraDevice() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        const video = document.getElementById('localVideo');
+        video.srcObject = stream;
+        video.style.display = 'block';
+        document.getElementById('camPlaceholder').style.display = 'none';
+      } catch (e) {
+        alert('ক্যামেরা চালু করা যায়নি। ব্রাউজারে ক্যামেরা পারমিশন দিন অথবা USB ক্যাপচার কার্ড সংযুক্ত করুন।');
+      }
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function changeSport() {
+      state.sport = document.getElementById('sportSelect').value;
+      document.getElementById('cricketControls').style.display = state.sport === 'cricket' ? 'flex' : 'none';
+      document.getElementById('footballControls').style.display = state.sport === 'football' ? 'flex' : 'none';
+      document.getElementById('badmintonControls').style.display = state.sport === 'badminton' ? 'flex' : 'none';
+      document.getElementById('cricketStats').style.display = state.sport === 'cricket' ? 'block' : 'none';
+      document.getElementById('ballTracker').style.display = state.sport === 'cricket' ? 'flex' : 'none';
+      document.getElementById('otherSportStats').style.display = state.sport === 'cricket' ? 'none' : 'block';
+      render();
+    }
+
+    function updateNames() {
+      state.teamA = document.getElementById('teamAInput').value || 'Team A';
+      state.teamB = document.getElementById('teamBInput').value || 'Team B';
+      document.getElementById('watermarkBadge').textContent = document.getElementById('wmInput').value || 'LIVE SPORTS';
+      render();
+    }
+
+    function updateTicker() {
+      document.getElementById('tickerText').textContent = document.getElementById('tickerInput').value;
+    }
+
+    function toggleObsMode() {
+      document.body.classList.toggle('obs-mode');
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'bn' ? 'en' : 'bn';
+      document.getElementById('langBtn').textContent = state.lang === 'bn' ? 'English' : 'বাংলা';
+      document.getElementById('appTitle').textContent = state.lang === 'bn' ? 'লাইভ স্পোর্টস ব্রডকাস্ট স্টুডিও' : 'Live Sports Broadcast Studio';
+      render();
+    }
+
+    function showSummary(type) {
+      const ov = document.getElementById('summaryOverlay');
+      const title = document.getElementById('summaryTitle');
+      const body = document.getElementById('summaryBody');
+      if (type === 'summary') {
+        title.textContent = 'ম্যাচ সামারি';
+        body.innerHTML = `<div><strong>${state.teamA}</strong><p>স্কোর: ${state.sport === 'cricket' ? state.runs + '/' + state.wickets : state.sport === 'football' ? state.fbA : state.bmA}</p></div>
+                          <div><strong>${state.teamB}</strong><p>স্কোর: ${state.sport === 'football' ? state.fbB : state.sport === 'badminton' ? state.bmB : 'ব্যাটিং বাকি'}</p></div>`;
+      } else if (type === 'lineup') {
+        title.textContent = 'একাদশ / লাইনআপ';
+        body.innerHTML = `<div><strong>${state.teamA}</strong><p>1. ${document.getElementById('strikerInput').value}<br>2. ${document.getElementById('nonStrikerInput').value}</p></div>
+                          <div><strong>${state.teamB}</strong><p>বোলার: ${document.getElementById('bowlerInput').value}</p></div>`;
+      } else {
+        title.textContent = 'পয়েন্ট টেবিল';
+        const teams = document.getElementById('tourTeams').value.split('\n').filter(Boolean);
+        body.innerHTML = `<div style="grid-column:1/-1;">` + teams.map((t, i) => `<div>${i+1}. <strong>${t}</strong> — ম্যাচ: 0 | জয়: 0 | পয়েন্ট: 0</div>`).join('') + `</div>`;
+      }
+      ov.classList.add('show');
+    }
+
+    function hideSummary() {
+      document.getElementById('summaryOverlay').classList.remove('show');
+    }
+
+    function generateFixtures() {
+      const teams = document.getElementById('tourTeams').value.split('\n').map(s => s.trim()).filter(Boolean);
+      let out = [];
+      let m = 1;
+      for (let i = 0; i < teams.length; i++) {
+        for (let j = i + 1; j < teams.length; j++) {
+          out.push(`ম্যাচ ${m++}: <strong>${teams[i]}</strong> বনাম <strong>${teams[j]}</strong>`);
+        }
+      }
+      document.getElementById('fixtureList').innerHTML = out.join('<br>');
+    }
+
+    function resetMatch() {
+      if (!confirm('ম্যাচের সব স্কোর রিসেট করতে চান?')) return;
+      state.runs = 0; state.wickets = 0; state.balls = 0;
+      state.strikerRuns = 0; state.nonStrikerRuns = 0;
+      state.thisOver = []; state.history = [];
+      state.fbA = 0; state.fbB = 0; resetTimer();
+      state.bmA = 0; state.bmB = 0; state.bmSetA = 0; state.bmSetB = 0;
+      render();
+    }
+
+    function copyCurrentLink() {
+      navigator.clipboard?.writeText(window.location.href);
+      alert('লিঙ্ক কপি হয়েছে!');
+    }
+
+    function render() {
+      document.getElementById('sbTeamA').textContent = state.sport === 'cricket' ? state.teamA : `${state.teamA} vs ${state.teamB}`;
+      if (state.sport === 'cricket') {
+        const overs = `${Math.floor(state.balls / 6)}.${state.balls % 6}`;
+        const crr = state.balls > 0 ? ((state.runs / state.balls) * 6).toFixed(2) : '0.00';
+        document.getElementById('sbScore').textContent = `${state.runs}/${state.wickets}`;
+        document.getElementById('sbOvers').textContent = `${state.lang === 'bn' ? 'ওভার' : 'Overs'}: ${overs} | CRR: ${crr}`;
+        const s1 = document.getElementById('strikerInput').value;
+        const s2 = document.getElementById('nonStrikerInput').value;
+        document.getElementById('sbStriker').textContent = state.strikeFirst ? s1 : s2;
+        document.getElementById('sbStrikerRuns').textContent = state.strikeFirst ? state.strikerRuns : state.nonStrikerRuns;
+        document.getElementById('sbNonStriker').textContent = state.strikeFirst ? s2 : s1;
+        document.getElementById('sbNonStrikerRuns').textContent = state.strikeFirst ? state.nonStrikerRuns : state.strikerRuns;
+        document.getElementById('sbBowler').textContent = document.getElementById('bowlerInput').value;
+
+        document.getElementById('ballTracker').innerHTML = state.thisOver.map(b => {
+          let cls = 'ball';
+          if (b === '4') cls += ' b4';
+          else if (b === '6') cls += ' b6';
+          else if (b === 'W') cls += ' bw';
+          else if (b === 'WD' || b === 'NB') cls += ' bx';
+          return `<div class="${cls}">${b}</div>`;
+        }).join('');
+      } else if (state.sport === 'football') {
+        const mm = String(Math.floor(state.fbSeconds / 60)).padStart(2, '0');
+        const ss = String(state.fbSeconds % 60).padStart(2, '0');
+        document.getElementById('sbScore').textContent = `${state.fbA} - ${state.fbB}`;
+        document.getElementById('sbOvers').textContent = `সময়: ${mm}:${ss}`;
+        document.getElementById('otherSportStats').textContent = `${state.teamA} ${state.fbA} - ${state.fbB} ${state.teamB}`;
+      } else {
+        document.getElementById('sbScore').textContent = `${state.bmA} - ${state.bmB}`;
+        document.getElementById('sbOvers').textContent = `সেট: ${state.bmSetA} - ${state.bmSetB}`;
+        document.getElementById('otherSportStats').textContent = `${state.teamA} (${state.bmSetA}) | ${state.teamB} (${state.bmSetB})`;
+      }
+      document.getElementById('shareLink').value = window.location.href;
+    }
+
+    render();
+  </script>
+</body>
+</html>
